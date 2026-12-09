@@ -32,6 +32,7 @@ import it.geosolutions.geoserver.rest.decoder.RESTDataStore;
 import it.geosolutions.geoserver.rest.decoder.RESTDataStoreList;
 import it.geosolutions.geoserver.rest.decoder.RESTFeatureType;
 import it.geosolutions.geoserver.rest.decoder.RESTFeatureTypeList;
+import it.geosolutions.geoserver.rest.decoder.RESTFontList;
 import it.geosolutions.geoserver.rest.decoder.RESTLayer;
 import it.geosolutions.geoserver.rest.decoder.RESTLayer21;
 import it.geosolutions.geoserver.rest.decoder.RESTLayerGroup;
@@ -913,6 +914,16 @@ public class GeoServerRESTReader {
       names.add(item.getName());
     }
     return names;
+  }
+
+  /**
+   * Get the names of all fonts available in GeoServer.
+   *
+   * @return the list of available font names, or an empty list.
+   */
+  public List<String> getFonts() {
+    RESTFontList list = RESTFontList.build(load("/rest/fonts.xml"));
+    return list == null ? Collections.<String>emptyList() : list.getFonts();
   }
 
   /**
