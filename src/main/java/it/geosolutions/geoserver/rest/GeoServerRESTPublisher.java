@@ -56,7 +56,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.ZipFile;
 import net.sf.json.JSONObject;
-import org.apache.commons.httpclient.NameValuePair;
 import org.apache.commons.io.FilenameUtils;
 
 /**
@@ -70,6 +69,8 @@ import org.apache.commons.io.FilenameUtils;
  */
 public class GeoServerRESTPublisher {
 
+	public record NameValuePair(String name, String value) {}
+	
   public static final String DEFAULT_CRS = "EPSG:4326";
 
   private static final Logger LOG = Logger.getLogger(GeoServerRESTPublisher.class.getName());
@@ -2953,8 +2954,8 @@ public class GeoServerRESTPublisher {
         int i = 0;
         NameValuePair param = params[i];
         while (param != null && i++ < paramsSize) {
-          final String name = param.getName();
-          final String value = param.getValue();
+          final String name = param.name();
+          final String value = param.value();
           // success
           if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
             sbUrl.append(name).append("=").append(value);
@@ -2968,8 +2969,8 @@ public class GeoServerRESTPublisher {
         for (; i < paramsSize; i++) {
           param = params[i];
           if (param != null) {
-            final String name = param.getName();
-            final String value = param.getValue();
+            final String name = param.name();
+            final String value = param.value();
             sbUrl.append(name).append("=").append(value);
             if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
               sbUrl.append("&").append(name).append("=").append(value);
