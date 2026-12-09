@@ -37,7 +37,6 @@ import java.io.IOException;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-import org.apache.commons.io.IOUtils;
 import org.jdom2.Element;
 import org.jdom2.Namespace;
 import static org.junit.Assert.*;
@@ -199,7 +198,7 @@ public class GeoserverRESTStyleTest extends GeoserverRESTTest {
     cleanupTestStyle(styleName);
 
     // test insert
-    String sldContent = IOUtils.toString(new FileInputStream(sldFile));
+    String sldContent = new String(new FileInputStream(sldFile).readAllBytes());
 
     boolean published = publisher.publishStyle(sldContent); // Will take the
     // name from sld

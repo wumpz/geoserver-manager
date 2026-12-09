@@ -6,12 +6,12 @@ import it.geosolutions.geoserver.rest.encoder.authorityurl.GSAuthorityURLInfoEnc
 import it.geosolutions.geoserver.rest.encoder.identifier.GSIdentifierInfoEncoder;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.List;
 
 import junit.framework.Assert;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -28,7 +28,7 @@ public class LayerDecoderTest {
   @Before
   public void setUp() throws IOException {
     File layerFile = new ClassPathResource("testdata/layerExample.xml").getFile();
-    String layerString = FileUtils.readFileToString(layerFile);
+    String layerString = new String(new FileInputStream(layerFile).readAllBytes());
     layer = RESTLayer.build(layerString);
   }
 

@@ -33,6 +33,7 @@ import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -58,7 +59,6 @@ import org.apache.commons.httpclient.methods.StringRequestEntity;
 import org.apache.commons.httpclient.methods.multipart.FilePart;
 import org.apache.commons.httpclient.methods.multipart.MultipartRequestEntity;
 import org.apache.commons.httpclient.methods.multipart.Part;
-import org.apache.commons.io.IOUtils;
 
 /**
  * Low level HTTP utilities.
@@ -99,15 +99,15 @@ public class HTTPUtils {
       connectionManager.getParams().setConnectionTimeout(5000);
       int status = client.executeMethod(httpMethod);
       if (status == HttpStatus.SC_OK) {
-        InputStream is = httpMethod.getResponseBodyAsStream();
-        String response = IOUtils.toString(is);
-        IOUtils.closeQuietly(is);
-        if (response.trim().length() == 0) { // sometime gs rest fails
-          LOG.warning("ResponseBody is empty");
-          return null;
-        } else {
-          return response;
-        }
+        try (InputStream is = httpMethod.getResponseBodyAsStream();) {
+					String response = new String(is.readAllBytes(), Charset.defaultCharset());
+					if (response.trim().length() == 0) { // sometime gs rest fails
+						LOG.warning("ResponseBody is empty");
+						return null;
+					} else {
+						return response;
+					}
+				}
       } else {
         LOG.info("(" + status + ") " + HttpStatus.getStatusText(status) + " -- " + url);
       }
@@ -377,14 +377,14 @@ public class HTTPUtils {
         case HttpURLConnection.HTTP_OK:
         case HttpURLConnection.HTTP_CREATED:
         case HttpURLConnection.HTTP_ACCEPTED:
-          String response = IOUtils.toString(httpMethod.getResponseBodyAsStream());
+          String response = new String(httpMethod.getResponseBodyAsStream().readAllBytes(), Charset.defaultCharset());
           LOG.info("HTTP " + httpMethod.getStatusText() + ": " + response);
           return response;
         default:
           responseBody = httpMethod.getResponseBodyAsStream();
           LOG.warning("Bad response: code[" + status + "]" + " msg[" + httpMethod.getStatusText() + "]"
                   + " url[" + url + "]" + " method[" + httpMethod.getClass().getSimpleName()
-                  + "]: " + (responseBody != null ? IOUtils.toString(responseBody) : ""));
+                  + "]: " + (responseBody != null ? new String(responseBody.readAllBytes(), Charset.defaultCharset()) : ""));
           return null;
       }
     } catch (ConnectException e) {
@@ -413,13 +413,13 @@ public class HTTPUtils {
       int status = client.executeMethod(httpMethod);
       String response = "";
       if (status == HttpStatus.SC_OK) {
-        InputStream is = httpMethod.getResponseBodyAsStream();
-        response = IOUtils.toString(is);
-        IOUtils.closeQuietly(is);
-        if (response.trim().equals("")) {
-          LOG.finest("ResponseBody is empty (this may be not an error since we just performed a DELETE call)");
-          return true;
-        }
+        try (InputStream is = httpMethod.getResponseBodyAsStream();) {
+					response = new String(is.readAllBytes(), Charset.defaultCharset());
+					if (response.trim().equals("")) {
+						LOG.finest("ResponseBody is empty (this may be not an error since we just performed a DELETE call)");
+						return true;
+					}
+				}
         LOG.fine("(" + status + ") " + httpMethod.getStatusText() + " -- " + url);
         return true;
       } else {
