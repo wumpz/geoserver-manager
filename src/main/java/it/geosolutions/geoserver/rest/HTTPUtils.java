@@ -121,17 +121,20 @@ public class HTTPUtils {
   }
 
 	private static HttpClient buildHttpClient(String username, String pw) {
-		BasicCredentialsProvider provider = new BasicCredentialsProvider();
-		UsernamePasswordCredentials credentials = new UsernamePasswordCredentials(username, pw.toCharArray());
-		provider.setCredentials(new AuthScope(null, -1), credentials);
-		
 		RequestConfig requestConfig = RequestConfig.custom()
 						.setConnectTimeout(Timeout.ofSeconds(30))
 						.setConnectionRequestTimeout(Timeout.ofSeconds(30))
 						.setResponseTimeout(Timeout.ofSeconds(120))
 						.build();
 		
-	return HttpClientBuilder.create().setDefaultCredentialsProvider(provider).setDefaultRequestConfig(requestConfig).setRetryStrategy(new DefaultHttpRequestRetryStrategy(3, TimeValue.ofSeconds(1))).setConnectionManager(conPool)
+	var builder = HttpClientBuilder.create();
+	if ( username!= null ) {
+		BasicCredentialsProvider provider = new BasicCredentialsProvider();
+		UsernamePasswordCredentials credentials = new UsernamePasswordCredentials(username, pw != null ? pw.toCharArray() : new char[0]);
+		provider.setCredentials(new AuthScope(null, -1), credentials);
+		builder.setDefaultCredentialsProvider(provider);
+	}
+	return builder.setDefaultRequestConfig(requestConfig).setRetryStrategy(new DefaultHttpRequestRetryStrategy(3, TimeValue.ofSeconds(1))).setConnectionManager(conPool)
 						.useSystemProperties()
 						.build();
 	}
