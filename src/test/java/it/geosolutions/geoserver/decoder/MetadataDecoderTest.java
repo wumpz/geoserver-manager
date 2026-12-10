@@ -25,10 +25,10 @@ import it.geosolutions.geoserver.rest.decoder.RESTCoverage;
 import it.geosolutions.geoserver.rest.decoder.RESTDimensionInfo;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.List;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.Assert;
 import org.junit.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -43,7 +43,7 @@ public class MetadataDecoderTest {
   public void testMetadataDimensionInfo() throws IOException {
 
     File coverageFile = new ClassPathResource("testdata/coverageExample.xml").getFile();
-    String coverageString = FileUtils.readFileToString(coverageFile);
+    String coverageString = new String(new FileInputStream(coverageFile).readAllBytes());;
     RESTCoverage coverage = RESTCoverage.build(coverageString);
     List<RESTDimensionInfo> list = coverage.getDimensionInfo();
 

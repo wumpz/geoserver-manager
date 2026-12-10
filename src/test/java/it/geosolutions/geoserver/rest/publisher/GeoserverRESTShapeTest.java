@@ -24,6 +24,7 @@
  */
 package it.geosolutions.geoserver.rest.publisher;
 
+import it.geosolutions.geoserver.rest.GeoServerRESTPublisher.NameValuePair;
 import it.geosolutions.geoserver.rest.GeoServerRESTPublisher.StoreType;
 import it.geosolutions.geoserver.rest.GeoServerRESTPublisher.UploadMethod;
 import it.geosolutions.geoserver.rest.GeoserverRESTTest;
@@ -36,7 +37,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.logging.Logger;
 
-import org.apache.commons.httpclient.NameValuePair;
 import org.junit.After;
 import org.junit.Test;
 import static org.junit.Assert.*;

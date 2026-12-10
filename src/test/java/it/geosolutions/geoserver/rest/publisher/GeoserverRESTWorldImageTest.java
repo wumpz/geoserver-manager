@@ -24,13 +24,13 @@
  */
 package it.geosolutions.geoserver.rest.publisher;
 
+import it.geosolutions.geoserver.rest.GeoServerRESTPublisher.NameValuePair;
 import it.geosolutions.geoserver.rest.GeoServerRESTPublisher.ParameterConfigure;
 import it.geosolutions.geoserver.rest.GeoserverRESTTest;
 
 import java.io.File;
 import java.io.IOException;
 
-import org.apache.commons.httpclient.NameValuePair;
 import org.junit.Test;
 import static org.junit.Assert.*;
 

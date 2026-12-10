@@ -52,12 +52,12 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.ZipFile;
 import net.sf.json.JSONObject;
-import org.apache.commons.httpclient.NameValuePair;
-import org.apache.commons.io.FilenameUtils;
+
 
 /**
  * Connect to a GeoServer instance to publish or modify its contents via REST API.
@@ -70,6 +70,8 @@ import org.apache.commons.io.FilenameUtils;
  */
 public class GeoServerRESTPublisher {
 
+	public record NameValuePair(String name, String value) {}
+	
   public static final String DEFAULT_CRS = "EPSG:4326";
 
   private static final Logger LOG = Logger.getLogger(GeoServerRESTPublisher.class.getName());
@@ -1184,7 +1186,7 @@ public class GeoServerRESTPublisher {
         mimeType = null;
     }
     if (!createDataStore(workspace,
-            (storeName != null) ? storeName : FilenameUtils.getBaseName(shapefile.toString()),
+            (storeName != null) ? storeName : getFileBaseName(shapefile),
             method, DataStoreExtension.SHP, mimeType, shapefile, ParameterConfigure.NONE,
             storeParams)) {
       LOG.severe("Unable to create data store for shapefile: " + shapefile);
@@ -1633,13 +1635,20 @@ public class GeoServerRESTPublisher {
 
     return publishCoverage(
             workspace,
-            (storeName != null) ? storeName : FilenameUtils.getBaseName(arcgrid
-                            .getAbsolutePath()), CoverageStoreExtension.ARCGRID, "image/arcgrid",
+            (storeName != null) ? storeName : getFileBaseName(arcgrid), CoverageStoreExtension.ARCGRID, "image/arcgrid",
             arcgrid, ParameterConfigure.FIRST,
             (coverageName != null) ? new NameValuePair[]{new NameValuePair("coverageName",
                       coverageName)} : (NameValuePair[]) null);
   }
 
+	static String getFileBaseName(File f) {
+		return f.getName().replaceAll("\\.[^\\.]+$", "");
+	}
+	
+	static String getFileBaseName(URI f) {
+		return getFileBaseName(new File(f));
+	}
+	
   /**
    * Upload and publish a ArcGrid image.
    *
@@ -1666,8 +1675,7 @@ public class GeoServerRESTPublisher {
 
     if (!createCoverageStore(
             workspace,
-            (storeName != null) ? storeName : FilenameUtils.getBaseName(arcgrid
-                            .getAbsolutePath()), UploadMethod.FILE, CoverageStoreExtension.ARCGRID,
+            (storeName != null) ? storeName : getFileBaseName(arcgrid), UploadMethod.FILE, CoverageStoreExtension.ARCGRID,
             "image/arcgrid", arcgrid.toURI(), ParameterConfigure.NONE, (NameValuePair[]) null)) {
       LOG.severe("Unable to create coverage store for coverage: " + arcgrid);
       return false;
@@ -1831,8 +1839,7 @@ public class GeoServerRESTPublisher {
 
     return publishCoverage(
             workspace,
-            (storeName != null) ? storeName : FilenameUtils.getBaseName(geotiff
-                            .getAbsolutePath()), CoverageStoreExtension.GEOTIFF, "image/geotiff",
+            (storeName != null) ? storeName : getFileBaseName(geotiff), CoverageStoreExtension.GEOTIFF, "image/geotiff",
             geotiff, ParameterConfigure.FIRST,
             (coverageName != null) ? new NameValuePair[]{new NameValuePair("coverageName",
                       coverageName)} : (NameValuePair[]) null);
@@ -1877,8 +1884,7 @@ public class GeoServerRESTPublisher {
 
     if (!createCoverageStore(
             workspace,
-            (storeName != null) ? storeName : FilenameUtils.getBaseName(geotiff
-                            .getAbsolutePath()), UploadMethod.FILE, CoverageStoreExtension.GEOTIFF,
+            (storeName != null) ? storeName : getFileBaseName(geotiff), UploadMethod.FILE, CoverageStoreExtension.GEOTIFF,
             "image/geotiff", geotiff.toURI(), ParameterConfigure.NONE, (NameValuePair[]) null)) {
       LOG.severe("Unable to create coverage store for coverage: " + geotiff);
       return false;
@@ -2133,7 +2139,7 @@ public class GeoServerRESTPublisher {
 
     final GSCoverageEncoder coverageEncoder = new GSCoverageEncoder();
     coverageEncoder.setSRS(srs);
-    final String name = FilenameUtils.getBaseName(mosaicDir.getName());
+    final String name = getFileBaseName(mosaicDir);
     coverageEncoder.setName(name);
 
     final GSLayerEncoder layerEncoder = new GSLayerEncoder();
@@ -2953,8 +2959,8 @@ public class GeoServerRESTPublisher {
         int i = 0;
         NameValuePair param = params[i];
         while (param != null && i++ < paramsSize) {
-          final String name = param.getName();
-          final String value = param.getValue();
+          final String name = param.name();
+          final String value = param.value();
           // success
           if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
             sbUrl.append(name).append("=").append(value);
@@ -2968,8 +2974,8 @@ public class GeoServerRESTPublisher {
         for (; i < paramsSize; i++) {
           param = params[i];
           if (param != null) {
-            final String name = param.getName();
-            final String value = param.getValue();
+            final String name = param.name();
+            final String value = param.value();
             sbUrl.append(name).append("=").append(value);
             if (name != null && !name.isEmpty() && value != null && !value.isEmpty()) {
               sbUrl.append("&").append(name).append("=").append(value);

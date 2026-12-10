@@ -15,7 +15,13 @@ The purpose of this project is to hold a ReST client library to interact with Ge
 
 For general questions about this project feel free to use the mailing lists.
 
-## Using the library 
+## Changelog
+
+* Version 2.0
+  * Java 25
+  * reduced dependency list
+  * added font list decoding
+  * GeoServer 3
 
 ### Working with Maven 
 In order to include the lib and its dependencies in a Maven project, the repository to point at is this one:

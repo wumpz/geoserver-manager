@@ -3,9 +3,9 @@ package it.geosolutions.geoserver.decoder;
 import it.geosolutions.geoserver.rest.decoder.RESTWmsStore;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -24,7 +24,7 @@ public class WmsStoreDecoderTest {
   @Before
   public void setup() throws IOException {
     File wmsstoreFile = new ClassPathResource("testdata/wmsstoreExample.xml").getFile();
-    String wmsstoreContent = FileUtils.readFileToString(wmsstoreFile);
+    String wmsstoreContent = new String(new FileInputStream(wmsstoreFile).readAllBytes());
     wmsstore = RESTWmsStore.build(wmsstoreContent);
   }
 

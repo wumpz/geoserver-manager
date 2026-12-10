@@ -24,7 +24,6 @@
  */
 package it.geosolutions.geoserver.rest;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,32 +32,37 @@ import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.charset.Charset;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
 import net.sf.json.JSON;
 import net.sf.json.JSONSerializer;
-
-import org.apache.commons.httpclient.Credentials;
-import org.apache.commons.httpclient.HttpClient;
-import org.apache.commons.httpclient.HttpConnectionManager;
-import org.apache.commons.httpclient.HttpStatus;
-import org.apache.commons.httpclient.UsernamePasswordCredentials;
-import org.apache.commons.httpclient.auth.AuthScope;
-import org.apache.commons.httpclient.methods.DeleteMethod;
-import org.apache.commons.httpclient.methods.EntityEnclosingMethod;
-import org.apache.commons.httpclient.methods.FileRequestEntity;
-import org.apache.commons.httpclient.methods.GetMethod;
-import org.apache.commons.httpclient.methods.PostMethod;
-import org.apache.commons.httpclient.methods.PutMethod;
-import org.apache.commons.httpclient.methods.RequestEntity;
-import org.apache.commons.httpclient.methods.StringRequestEntity;
-import org.apache.commons.httpclient.methods.multipart.FilePart;
-import org.apache.commons.httpclient.methods.multipart.MultipartRequestEntity;
-import org.apache.commons.httpclient.methods.multipart.Part;
-import org.apache.commons.io.IOUtils;
+import org.apache.hc.client5.http.auth.AuthScope;
+import org.apache.hc.client5.http.auth.Credentials;
+import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.classic.HttpClient;
+import org.apache.hc.client5.http.classic.methods.HttpDelete;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.classic.methods.HttpPut;
+import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.entity.mime.HttpMultipartMode;
+import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
+import org.apache.hc.client5.http.impl.DefaultHttpRequestRetryStrategy;
+import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.HttpStatus;
+import org.apache.hc.core5.http.io.entity.AbstractHttpEntity;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.entity.FileEntity;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.util.TimeValue;
+import org.apache.hc.core5.util.Timeout;
 
 /**
  * Low level HTTP utilities.
@@ -77,6 +81,11 @@ public class HTTPUtils {
   public static String get(String url) throws MalformedURLException {
     return get(url, null, null);
   }
+	
+	private static final PoolingHttpClientConnectionManager conPool = PoolingHttpClientConnectionManagerBuilder.create()
+			.setMaxConnTotal(5)
+			.setMaxConnPerRoute(2)
+			.build();
 
   /**
    * Performs an HTTP GET on the given URL. <BR>
@@ -89,41 +98,43 @@ public class HTTPUtils {
    * @throws MalformedURLException
    */
   public static String get(String url, String username, String pw) {
-
-    GetMethod httpMethod = null;
-    HttpClient client = new HttpClient();
-    HttpConnectionManager connectionManager = client.getHttpConnectionManager();
-    try {
-      setAuth(client, url, username, pw);
-      httpMethod = new GetMethod(url);
-      connectionManager.getParams().setConnectionTimeout(5000);
-      int status = client.executeMethod(httpMethod);
-      if (status == HttpStatus.SC_OK) {
-        InputStream is = httpMethod.getResponseBodyAsStream();
-        String response = IOUtils.toString(is);
-        IOUtils.closeQuietly(is);
-        if (response.trim().length() == 0) { // sometime gs rest fails
-          LOG.warning("ResponseBody is empty");
-          return null;
-        } else {
-          return response;
-        }
-      } else {
-        LOG.info("(" + status + ") " + HttpStatus.getStatusText(status) + " -- " + url);
-      }
-    } catch (ConnectException e) {
-      LOG.info("Couldn't connect to [" + url + "]");
-    } catch (IOException e) {
-      LOG.log(Level.WARNING, "Error talking to [" + url + "]", e);
-    } finally {
-      if (httpMethod != null) {
-        httpMethod.releaseConnection();
-      }
-      connectionManager.closeIdleConnections(0);
-    }
-
-    return null;
+		HttpClient client = buildHttpClient(username, pw);
+		HttpGet httpMethod = new HttpGet(url);
+		try {
+			return client.execute(httpMethod, response -> {
+				int status = response.getCode();
+				if (status == HttpStatus.SC_OK ) {
+						HttpEntity entity = response.getEntity();
+						String data = EntityUtils.toString(entity);
+						if (data.trim().length() > 0) { 
+							return data;
+						} else {
+							LOG.warning("ResponseBody is empty");
+						}
+				}
+				return null;
+			});
+		} catch (IOException ex) {
+			LOG.log(Level.SEVERE, null, ex);
+			return null;
+		}
   }
+
+	private static HttpClient buildHttpClient(String username, String pw) {
+		BasicCredentialsProvider provider = new BasicCredentialsProvider();
+		UsernamePasswordCredentials credentials = new UsernamePasswordCredentials(username, pw.toCharArray());
+		provider.setCredentials(new AuthScope(null, -1), credentials);
+		
+		RequestConfig requestConfig = RequestConfig.custom()
+						.setConnectTimeout(Timeout.ofSeconds(30))
+						.setConnectionRequestTimeout(Timeout.ofSeconds(30))
+						.setResponseTimeout(Timeout.ofSeconds(120))
+						.build();
+		
+	return HttpClientBuilder.create().setDefaultCredentialsProvider(provider).setDefaultRequestConfig(requestConfig).setRetryStrategy(new DefaultHttpRequestRetryStrategy(3, TimeValue.ofSeconds(1))).setConnectionManager(conPool)
+						.useSystemProperties()
+						.build();
+	}
 
   /**
    * Executes a request using the GET method and parses the result as a json object.
@@ -155,7 +166,7 @@ public class HTTPUtils {
    * @return the HTTP response or <TT>null</TT> on errors.
    */
   public static String put(String url, File file, String contentType, String username, String pw) {
-    return put(url, new FileRequestEntity(file, contentType), username, pw);
+    return put(url, new FileEntity(file, ContentType.parse(contentType)), username, pw);
   }
 
   /**
@@ -172,12 +183,7 @@ public class HTTPUtils {
    * @return the HTTP response or <TT>null</TT> on errors.
    */
   public static String put(String url, String content, String contentType, String username, String pw) {
-    try {
-      return put(url, new StringRequestEntity(content, contentType, null), username, pw);
-    } catch (UnsupportedEncodingException ex) {
-      LOG.log(Level.SEVERE, "Cannot PUT " + url, ex);
-      return null;
-    }
+    return put(url, new StringEntity(content, ContentType.parse(contentType)), username, pw);
   }
 
   /**
@@ -224,8 +230,8 @@ public class HTTPUtils {
    * @throws MalformedURLException
    * @return the HTTP response or <TT>null</TT> on errors.
    */
-  public static String put(String url, RequestEntity requestEntity, String username, String pw) {
-    return send(new PutMethod(url), url, requestEntity, username, pw);
+  public static String put(String url, AbstractHttpEntity requestEntity, String username, String pw) {
+    return send(new HttpPut(url), url, requestEntity, username, pw);
   }
 
   /**
@@ -242,7 +248,7 @@ public class HTTPUtils {
    * @return the HTTP response or <TT>null</TT> on errors.
    */
   public static String post(String url, File file, String contentType, String username, String pw) {
-    return post(url, new FileRequestEntity(file, contentType), username, pw);
+    return post(url, new FileEntity(file, ContentType.parse(contentType)), username, pw);
   }
 
   /**
@@ -259,12 +265,7 @@ public class HTTPUtils {
    * @return the HTTP response or <TT>null</TT> on errors.
    */
   public static String post(String url, String content, String contentType, String username, String pw) {
-    try {
-      return post(url, new StringRequestEntity(content, contentType, null), username, pw);
-    } catch (UnsupportedEncodingException ex) {
-      LOG.log(Level.SEVERE, "Cannot POST " + url, ex);
-      return null;
-    }
+    return post(url, new StringEntity(content, ContentType.parse(contentType)), username, pw);
   }
 
   /**
@@ -281,16 +282,20 @@ public class HTTPUtils {
    */
   public static String postMultipartForm(String url, File dir, String username, String pw) {
     try {
-      List<Part> parts = new ArrayList<>();
-      for (File f : dir.listFiles()) {
-        parts.add(new FilePart(f.getName(), f));
+      File[] files = dir.listFiles(File::isFile);
+      if (files == null) {
+        LOG.severe("Cannot read directory " + dir + " -- POST " + url + " aborted");
+        return null;
       }
-      MultipartRequestEntity multipart = new MultipartRequestEntity(
-              parts.toArray(new Part[parts.size()]), new PostMethod().getParams());
-
-      ByteArrayOutputStream bout = new ByteArrayOutputStream();
-      multipart.writeRequest(bout);
-
+			
+			MultipartEntityBuilder builder = MultipartEntityBuilder.create()
+          .setMode(HttpMultipartMode.EXTENDED);
+			
+			for (File f : files) {
+        builder.addBinaryBody(f.getName(), f, ContentType.APPLICATION_OCTET_STREAM, f.getName());
+      }
+      HttpEntity multipart = builder.build();
+			
       return post(url, multipart, username, pw);
     } catch (Exception ex) {
       LOG.log(Level.SEVERE, "Cannot POST " + url, ex);
@@ -342,8 +347,8 @@ public class HTTPUtils {
    * @throws MalformedURLException
    * @return the HTTP response or <TT>null</TT> on errors.
    */
-  public static String post(String url, RequestEntity requestEntity, String username, String pw) {
-    return send(new PostMethod(url), url, requestEntity, username, pw);
+  public static String post(String url, HttpEntity requestEntity, String username, String pw) {
+    return send(new HttpPost(url), url, requestEntity, username, pw);
   }
 
   /**
@@ -360,83 +365,49 @@ public class HTTPUtils {
    *
    * @return the HTTP response or <TT>null</TT> on errors.
    */
-  private static String send(final EntityEnclosingMethod httpMethod, String url,
-          RequestEntity requestEntity, String username, String pw) {
-    HttpClient client = new HttpClient();
-    HttpConnectionManager connectionManager = client.getHttpConnectionManager();
+  private static String send(final HttpUriRequestBase httpMethod, String url,
+          HttpEntity requestEntity, String username, String pw) {
+    HttpClient client = buildHttpClient(username, pw);
     try {
-      setAuth(client, url, username, pw);
-      connectionManager.getParams().setConnectionTimeout(5000);
       if (requestEntity != null) {
-        httpMethod.setRequestEntity(requestEntity);
+        httpMethod.setEntity(requestEntity);
       }
-      int status = client.executeMethod(httpMethod);
-
-      InputStream responseBody;
-      switch (status) {
+      return client.execute(httpMethod, response -> {
+				int status = response.getCode();
+				switch (status) {
         case HttpURLConnection.HTTP_OK:
         case HttpURLConnection.HTTP_CREATED:
         case HttpURLConnection.HTTP_ACCEPTED:
-          String response = IOUtils.toString(httpMethod.getResponseBodyAsStream());
-          LOG.info("HTTP " + httpMethod.getStatusText() + ": " + response);
-          return response;
+          return EntityUtils.toString(response.getEntity());
         default:
-          responseBody = httpMethod.getResponseBodyAsStream();
-          LOG.warning("Bad response: code[" + status + "]" + " msg[" + httpMethod.getStatusText() + "]"
+          String responseBody = EntityUtils.toString(response.getEntity());
+          LOG.warning("Bad response: code[" + status + "]" + " msg[" + response.getReasonPhrase() + "]"
                   + " url[" + url + "]" + " method[" + httpMethod.getClass().getSimpleName()
-                  + "]: " + (responseBody != null ? IOUtils.toString(responseBody) : ""));
+                  + "]: " + (responseBody != null ? responseBody : ""));
           return null;
       }
+			});
     } catch (ConnectException e) {
       LOG.info("Couldn't connect to [" + url + "]");
       return null;
     } catch (IOException e) {
       LOG.severe("Error talking to " + url + " : " + e.getLocalizedMessage());
       return null;
-    } finally {
-      if (httpMethod != null) {
-        httpMethod.releaseConnection();
-      }
-      connectionManager.closeIdleConnections(0);
-    }
+    } 
   }
 
   public static boolean delete(String url, final String user, final String pw) {
-
-    DeleteMethod httpMethod = null;
-    HttpClient client = new HttpClient();
-    HttpConnectionManager connectionManager = client.getHttpConnectionManager();
+    HttpClient client = buildHttpClient(user, pw);
     try {
-      setAuth(client, url, user, pw);
-      httpMethod = new DeleteMethod(url);
-      connectionManager.getParams().setConnectionTimeout(5000);
-      int status = client.executeMethod(httpMethod);
-      String response = "";
-      if (status == HttpStatus.SC_OK) {
-        InputStream is = httpMethod.getResponseBodyAsStream();
-        response = IOUtils.toString(is);
-        IOUtils.closeQuietly(is);
-        if (response.trim().equals("")) {
-          LOG.finest("ResponseBody is empty (this may be not an error since we just performed a DELETE call)");
-          return true;
-        }
-        LOG.fine("(" + status + ") " + httpMethod.getStatusText() + " -- " + url);
-        return true;
-      } else {
-        LOG.info("(" + status + ") " + httpMethod.getStatusText() + " -- " + url);
-        LOG.info("Response: '" + response + "'");
-      }
+      HttpDelete httpMethod = new HttpDelete(url);
+      return  client.execute(httpMethod, response -> {
+				return response.getCode() == HttpStatus.SC_OK;
+			});
     } catch (ConnectException e) {
       LOG.info("Couldn't connect to [" + url + "]");
     } catch (IOException e) {
       LOG.log(Level.WARNING, "Error talking to [" + url + "]", e);
-    } finally {
-      if (httpMethod != null) {
-        httpMethod.releaseConnection();
-      }
-      connectionManager.closeIdleConnections(0);
-    }
-
+    } 
     return false;
   }
 
@@ -448,32 +419,14 @@ public class HTTPUtils {
   }
 
   public static boolean httpPing(String url, String username, String pw) {
-
-    GetMethod httpMethod = null;
-    HttpClient client = new HttpClient();
-    HttpConnectionManager connectionManager = client.getHttpConnectionManager();
-    try {
-      setAuth(client, url, username, pw);
-      httpMethod = new GetMethod(url);
-      connectionManager.getParams().setConnectionTimeout(2000);
-      int status = client.executeMethod(httpMethod);
-      if (status != HttpStatus.SC_OK) {
-        LOG.warning("PING failed at '" + url + "': (" + status + ") " + httpMethod.getStatusText());
-        return false;
-      } else {
-        return true;
-      }
-    } catch (ConnectException e) {
-      return false;
-    } catch (IOException e) {
-      LOG.log(Level.WARNING, e.getLocalizedMessage(), e);
-      return false;
-    } finally {
-      if (httpMethod != null) {
-        httpMethod.releaseConnection();
-      }
-      connectionManager.closeIdleConnections(0);
-    }
+    HttpClient client = buildHttpClient(username, pw);
+		HttpGet httpMethod = new HttpGet(url);
+		try {
+			return client.execute(httpMethod, response -> response.getCode() == HttpStatus.SC_OK);
+		} catch (IOException ex) {
+			LOG.log(Level.SEVERE, null, ex);
+			return false;
+		}
   }
 
   /**
@@ -486,50 +439,20 @@ public class HTTPUtils {
    * @throws RuntimeException on unhandled status or exceptions.
    */
   public static boolean exists(String url, String username, String pw) {
-
-    GetMethod httpMethod = null;
-    HttpClient client = new HttpClient();
-    HttpConnectionManager connectionManager = client.getHttpConnectionManager();
-    try {
-      setAuth(client, url, username, pw);
-      httpMethod = new GetMethod(url);
-      connectionManager.getParams().setConnectionTimeout(2000);
-      int status = client.executeMethod(httpMethod);
-      switch (status) {
-        case HttpStatus.SC_OK:
-          return true;
-        case HttpStatus.SC_NOT_FOUND:
-          return false;
-        default:
-          throw new RuntimeException("Unhandled response status at '" + url + "': (" + status + ") "
-                  + httpMethod.getStatusText());
-      }
-    } catch (ConnectException e) {
-      throw new RuntimeException(e);
-    } catch (IOException e) {
-      throw new RuntimeException(e);
-    } finally {
-      if (httpMethod != null) {
-        httpMethod.releaseConnection();
-      }
-      connectionManager.closeIdleConnections(0);
-    }
-  }
-
-  private static void setAuth(HttpClient client, String url, String username, String pw)
-          throws MalformedURLException {
-    URL u = new URL(url);
-    if (username != null && pw != null) {
-      Credentials defaultcreds = new UsernamePasswordCredentials(username, pw);
-      client.getState().setCredentials(new AuthScope(u.getHost(), u.getPort()), defaultcreds);
-      client.getParams().setAuthenticationPreemptive(true); // GS2 by
-      // default
-      // always
-      // requires
-      // authentication
-    } else {
-      LOG.fine("Not setting credentials to access to " + url);
-    }
+		HttpClient client = buildHttpClient(username, pw);
+		HttpGet httpMethod = new HttpGet(url);
+		try {
+			return client.execute(httpMethod, response -> { 
+				return switch (response.getCode()) {
+					case HttpStatus.SC_OK -> true;
+					case HttpStatus.SC_NOT_FOUND -> false;
+					default ->
+						throw new RuntimeException("Unhandled response status at '" + url + "': (" + response.getCode() + ") ");
+			};});
+		} catch (IOException ex) {
+			LOG.log(Level.SEVERE, null, ex);
+			return false;
+		}
   }
 
   /**

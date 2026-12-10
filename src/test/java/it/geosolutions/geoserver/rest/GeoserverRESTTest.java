@@ -94,7 +94,7 @@ public abstract class GeoserverRESTTest {
     RESTURL = getenv("gsmgr_resturl", "http://localhost:8080/geoserver");
     RESTUSER = getenv("gsmgr_restuser", "admin");
     RESTPW = getenv("gsmgr_restpw", "geoserver");
-    GS_VERSION = getenv("gsmgr_version", "2.8");
+    GS_VERSION = getenv("gsmgr_version", "3.0");
 
     // These tests will destroy data, so let's make sure we do want to run them
     enabled = getenv("gsmgr_resttest", "false").equalsIgnoreCase("true");
@@ -137,7 +137,7 @@ public abstract class GeoserverRESTTest {
       }
 
       GSVersionDecoder v = reader.getGeoserverVersion();
-      if (v.compareTo(VERSION.getVersion(GS_VERSION)) <= 0) {
+      if (v.compareTo(VERSION.getVersion(GS_VERSION)) < 0) {
         LOG.fine("Failing tests  : geoserver version does not match.\nAccepted versions: " + VERSION.print());
         fail("GeoServer version (" + v.getVersion().name() + ") does not match the desired one (" + GS_VERSION + ")");
       }

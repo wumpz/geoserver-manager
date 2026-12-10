@@ -33,8 +33,6 @@ import java.net.URL;
 import net.sf.json.JSON;
 import net.sf.json.JSONObject;
 
-import org.restlet.data.MediaType;
-
 /**
  * @author Alessio Fabiani, GeoSolutions S.A.S.
  *
@@ -249,7 +247,7 @@ public class GeoServerRESTImporterManager extends GeoServerRESTAbstractManager {
   public int putNewTask(int imp, String path) throws Exception {
     File zip = new File(path);
 
-    String resp = HTTPUtils.put(buildUrl() + "/" + imp + "/tasks/" + zip.getName(), zip, MediaType.APPLICATION_ZIP.toString(), gsuser, gspass);
+    String resp = HTTPUtils.put(buildUrl() + "/" + imp + "/tasks/" + zip.getName(), zip, "application/zip", gsuser, gspass);
 
     JSONObject json = (JSONObject) HTTPUtils.json(resp);
 

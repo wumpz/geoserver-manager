@@ -39,6 +39,7 @@ import java.io.IOException;
 import java.util.logging.Logger;
 
 import static org.junit.Assert.*;
+import org.junit.Ignore;
 
 /**
  * Testcase for publishing layers on geoserver. We need a running GeoServer to properly run the tests. If such geoserver
@@ -47,6 +48,7 @@ import static org.junit.Assert.*;
  * @author Lennart Karsten - lennart.k@thinking-aloud.eu inspired by: Carlo Cancellieri -
  * carlo.cancellieri@geo-solutions.it
  */
+ @Ignore(value = "ArcGrid is not installed in a default GeoServer")
 public class GeoserverRESTArcGridTest extends GeoserverRESTTest {
 
   private static final Logger LOG = Logger.getLogger(GeoserverRESTArcGridTest.class.getName());

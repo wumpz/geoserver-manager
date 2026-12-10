@@ -3,7 +3,6 @@ package it.geosolutions.geoserver.rest.decoder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import org.apache.commons.io.IOUtils;
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -39,7 +38,7 @@ public class RESTFeatureTypeListTest {
   @Test
   public void testBuild() throws IOException {
     InputStream is = RESTFeatureTypeListTest.class.getResourceAsStream("/testdata/featureTypeListExample.xml");
-    String response = IOUtils.toString(is);
+    String response = new String(is.readAllBytes());
     is.close();
     RESTFeatureTypeList result = RESTFeatureTypeList.build(response);
     List<String> list = result.getNames();

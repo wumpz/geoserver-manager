@@ -24,6 +24,7 @@
  */
 package it.geosolutions.geoserver.rest;
 
+import static it.geosolutions.geoserver.rest.GeoServerRESTPublisher.getFileBaseName;
 import it.geosolutions.geoserver.rest.encoder.GSResourceEncoder.ProjectionPolicy;
 
 import java.io.File;
@@ -32,8 +33,6 @@ import java.io.FilenameFilter;
 import java.io.IOException;
 import java.util.logging.Logger;
 
-import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.io.filefilter.SuffixFileFilter;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -59,14 +58,14 @@ public class ConfigTest extends GeoserverRESTTest {
     deleteAll();
 
     File sldDir = new ClassPathResource("testdata").getFile();
-    for (File sldFile : sldDir.listFiles((FilenameFilter) new SuffixFileFilter(".sld"))) {
+    for (File sldFile : sldDir.listFiles(f -> f.getName().endsWith(".sld"))) {
 
       if ((!sldFile.getName().startsWith("default_")
               || !UNDELETABLE_STYLES.contains(sldFile.getName().substring(8, sldFile.getName().length() - 4)))
               && !"raster.sld".equals(sldFile.getName())) {
 
         LOG.info("Existing styles: " + reader.getStyles().getNames());
-        String basename = FilenameUtils.getBaseName(sldFile.toString());
+        String basename = getFileBaseName(sldFile);
         LOG.info("Publishing style " + sldFile + " as " + basename);
         assertTrue("Could not publish " + sldFile, publisher.publishStyle(sldFile, basename));
       }

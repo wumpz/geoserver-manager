@@ -240,4 +240,13 @@ public class GeoserverRESTReaderTest extends GeoserverRESTTest {
     }
     LOG.fine("");
   }
+	
+	@Test
+	public void testFontsFromGeoServer() {
+		if ( !enabled()) return;
+
+		List<String> fonts = reader.getFonts();
+		assertTrue(fonts.size()>5);
+		assertTrue(fonts.contains("SansSerif"));
+	}
 }
